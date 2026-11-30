@@ -228,7 +228,6 @@ const Requisition = () => {
                                             {item?.requisition_no}
                                         </Link>
                                     ),
-                                    title: <p className='whitespace-nowrap'>{item?.title}</p>,
                                     status: (
                                         <span className={`badge uppercase rounded-full ${statusColor(item?.status)}`}>
                                             {item?.status === "po_created" ? "po. created" : item?.status}
@@ -331,7 +330,6 @@ const Requisition = () => {
                                             {item?.requisition_no}
                                         </Link>
                                     ),
-                                    title: <p className='whitespace-nowrap'>{item?.title}</p>,
                                     items: item?.intercompanyItems?.length,
                                     total: currencyFormatter(item?.total_price),
                                     status: (
