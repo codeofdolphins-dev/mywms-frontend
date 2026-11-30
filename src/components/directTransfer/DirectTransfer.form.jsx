@@ -4,6 +4,7 @@ import { Button } from '@mantine/core';
 import Input from '../inputs/Input';
 import RHSelect from '../inputs/RHF/Select.RHF';
 import fetchData from '../../Backend/fetchData.backend';
+import { categoryQueryParam } from '../../utils/categoryQuery';
 import masterData from '../../Backend/master.backend';
 import IconTrashLines from '../Icon/IconTrashLines';
 import Tippy from '@tippyjs/react';
@@ -256,9 +257,6 @@ const DirectTransferForm = ({ setIsShow, editData }) => {
     const { mutateAsync: updateTransfer, isPending: updatePending } = masterData.TQUpdateMaster(['directTransferList']);
 
     /*** data fetching ***/
-    // fetch finished product list
-    const { data: productData, isLoading: productLoading } = fetchData.TQProductList({ noLimit: true, type: "finished" });
-
     // fetch allowed locations
     const { data: allowNode, isLoading: allowNodeLoading } = fetchData.TQDirectTransferContextList()
 
@@ -271,6 +269,19 @@ const DirectTransferForm = ({ setIsShow, editData }) => {
                 { product_id: '', barcode: "", unit: "", allocations: [{ batch_id: '', send_qty: '' }] }
             ],
         }
+    });
+
+    /** when the target location restricts its product categories, only offer those products.
+     * The backend enforces this too, so this is purely to keep the picker short. */
+    const targetLocationId = watch('target_location_id');
+    const targetNode = allowNode?.data?.find(item => item?.business_node_id === targetLocationId);
+    const targetCategoryIds = (targetNode?.stockableCategories || []).map(cat => cat.id);
+
+    // fetch finished product list
+    const { data: productData, isLoading: productLoading } = fetchData.TQProductList({
+        noLimit: true,
+        type: "finished",
+        ...categoryQueryParam(targetCategoryIds),
     });
 
     const { fields: itemFields, append: appendItem, remove: removeItem } = useFieldArray({

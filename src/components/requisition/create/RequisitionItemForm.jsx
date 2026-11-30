@@ -5,12 +5,15 @@ import fetchData from '../../../Backend/fetchData.backend';
 import { Button } from '@mantine/core';
 import RHSelect from '../../inputs/RHF/Select.RHF';
 import { productOptionLabel, productOptionFilter } from '../../../utils/productOption';
+import { categoryQueryParam } from '../../../utils/categoryQuery';
 
 const RequisitionItemForm = ({
     setIsShow,
     selectedItems,
     setSelectedItems = () => { },
-    vendorId
+    vendorId,
+    /** category ids the receiving location may stock; empty = unrestricted */
+    categoryIds = []
 }) => {
     const hiddenIds = selectedItems?.map(i => i.id) ?? [];
 
@@ -29,10 +32,12 @@ const RequisitionItemForm = ({
         }
     });
 
+    /** only offer products the receiving location is allowed to stock */
     const { data: finishedProducts, isLoading: productsLoading } = fetchData.TQProductList({
         type: "finished",
         noLimit: true,
-        ...(vendorId && { vendorId })
+        ...(vendorId && { vendorId }),
+        ...categoryQueryParam(categoryIds)
     });
 
     function submitForm(data) {

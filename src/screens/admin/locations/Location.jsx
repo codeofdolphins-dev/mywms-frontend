@@ -219,7 +219,19 @@ const Location = () => {
 
               const addressString = [stateName, cityName].filter(Boolean).join(' - ') || 'N/A';
 
-              const category = item?.businessNode?.type?.category ? <span className='badge bg-info uppercase'>{item?.businessNode?.type?.category}</span> : <span className='badge bg-dark/30 text-white'>Uncategorized</span>;
+              const nodeTypeCategory = item?.businessNode?.type?.category ? <span className='badge bg-info uppercase'>{item?.businessNode?.type?.category}</span> : <span className='badge bg-dark/30 text-white'>Uncategorized</span>;
+
+              /** product categories this location is restricted to — none means it stocks anything */
+              const stockableCategories = item?.businessNode?.stockableCategories || [];
+
+              const category = (
+                <div className="flex flex-wrap items-center gap-1">
+                  {nodeTypeCategory}
+                  {stockableCategories.map((cat) => (
+                    <span key={cat.id} className='badge bg-primary uppercase' title='Stockable product category'>{cat.name}</span>
+                  ))}
+                </div>
+              );
 
               return (
                 <TableRow

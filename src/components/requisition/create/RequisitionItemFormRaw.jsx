@@ -6,11 +6,14 @@ import RHSelect from "../../inputs/RHF/Select.RHF";
 import { debounce } from 'lodash';
 import fetchData from '../../../Backend/fetchData.backend';
 import { productOptionLabel, productOptionFilter } from '../../../utils/productOption';
+import { categoryQueryParam } from '../../../utils/categoryQuery';
 
 const RequisitionItemFormRaw = ({
     setIsShow,
     selectedItems,
     setSelectedItems = () => { },
+    /** category ids the receiving location may stock; empty = unrestricted */
+    categoryIds = []
 }) => {
     const hiddenIds = selectedItems?.map(i => i.id) ?? [];
 
@@ -29,7 +32,12 @@ const RequisitionItemFormRaw = ({
     const [errorText, setErrorText] = useState("");
     const [availCategory, setAvailCategory] = useState(null);
 
-    const { data, isLoading, error, isError } = fetchData.TQProductList({ type: "raw", noLimit: true });
+    /** only offer products the receiving location is allowed to stock */
+    const { data, isLoading, error, isError } = fetchData.TQProductList({
+        type: "raw",
+        noLimit: true,
+        ...categoryQueryParam(categoryIds)
+    });
 
 
     const name = watch("name");

@@ -17,6 +17,9 @@ const RegisterWarehouseNode = ({ control, register, errors, watch, header }) => 
 
     const { data: districtData, isLoading: districtIsLoading } = fetchData.TQDistrictList(state?.id);
 
+    /** top-level categories only — /category/all-list returns parents (parent_id = null) by default */
+    const { data: categoryData, isLoading: categoryIsLoading } = fetchData.TQAllCategoryList({ noLimit: true });
+
     return (
         <div className="panel space-y-5">
 
@@ -201,6 +204,29 @@ const RegisterWarehouseNode = ({ control, register, errors, watch, header }) => 
 
 
             {/* 5th row */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* product categories this location is allowed to stock — empty means no restriction */}
+                <Controller
+                    name="product_category_ids"
+                    control={control}
+                    defaultValue={[]}
+                    render={({ field: { value, onChange } }) => (
+                        <RHSelect
+                            value={value || []}
+                            onChange={onChange}
+
+                            label="Stockable Product Categories"
+                            placeholder="Leave empty to allow all categories"
+                            options={categoryData || []}
+                            isMulti={true}
+                            isClearable={true}
+                            isLoading={categoryIsLoading}
+                        />
+                    )}
+                />
+            </div>
+
+            {/* 6th row */}
             <div className='grid grid-cols-1 gap-4'>
                 <TextArea
                     label="Description"

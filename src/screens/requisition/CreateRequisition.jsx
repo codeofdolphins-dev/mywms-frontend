@@ -29,6 +29,7 @@ import RHRadioGroup from '../../components/inputs/RHF/RHRadioGroup';
 import { Helmet } from 'react-helmet-async';
 import business from '../../Backend/business.fetch';
 import { currencyFormatter } from '../../utils/currencyFormatter';
+import { categoryNameList } from '../../utils/categoryQuery';
 
 
 const PRIORITY = [
@@ -67,6 +68,7 @@ const CreateRequisition = () => {
 
     const req_type = watch("req_type");
     const vendor_id = watch("vendor_id");
+    const buyer_node = watch("buyer_node");
 
     const isTrader = req_type === "trade";
     const isOpen = req_type === "openForum";
@@ -77,7 +79,8 @@ const CreateRequisition = () => {
 
     /**************** data fetching GET *******************/
     // const { data: requisitionCatList, isLoading: requisitionCatListLoading } = requisition.TQRequisitionCategoryList(isManufacture);
-    const { data: locationData, isLoading: locationIsLoading } = business.TQTenantRegisteredNodeList({}, isTrader);
+    /** noLimit: this feeds a dropdown, and the default page size of 10 would hide locations */
+    const { data: locationData, isLoading: locationIsLoading } = business.TQTenantRegisteredNodeList({ noLimit: true }, isTrader);
     const { data: supplierData, isLoading: supplierIsLoading } = vendor.TQVendorList({}, isTrader);
 
     /** For internal requisitions the supplier list comes from the allowed-node API */
@@ -105,6 +108,31 @@ const CreateRequisition = () => {
         setValue("seller_store_id", sellerFgStores.length === 1 ? sellerFgStores[0].id : null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [seller_node, sellerFgStores.length, setValue]);
+
+
+    /**
+     * The product categories the receiving location is allowed to stock.
+     *
+     * A trading requisition lets the buyer pick the receiving location, so the categories
+     * come from whichever node `buyer_node` names (the backend reads the same field).
+     * Internal and open-forum requisitions always land on the user's own active node.
+     *
+     * An empty list means the location is unrestricted.
+     */
+    const receivingNode = isTrader
+        ? locationData?.data?.find(item => item?.business_node_id === buyer_node)
+        : null;
+
+    const stockableCategories = (isTrader
+        ? receivingNode?.businessNode?.stockableCategories
+        : node?.stockableCategories) ?? [];
+
+    const stockableCategoryIds = stockableCategories.map(cat => cat.id);
+
+    /** a trading requisition has no receiving location until one is chosen */
+    const categoryLabel = (isTrader && !buyer_node)
+        ? "Select a buyer location first"
+        : categoryNameList(stockableCategories, "All categories (no restriction)");
 
 
     const reqTypeOptions = REQ_TYPE.map(opt => ({
@@ -414,6 +442,17 @@ const CreateRequisition = () => {
                                         </div>
                                     }
 
+                                    {/* product categories the receiving location may stock */}
+                                    <div>
+                                        <Input
+                                            label="Category"
+                                            labelPosition="inline"
+                                            disabled={true}
+                                            readOnly
+                                            value={categoryLabel}
+                                        />
+                                    </div>
+
                                     {/* title */}
                                     <div>
                                         <Input
@@ -627,6 +666,7 @@ const CreateRequisition = () => {
                     selectedItems={selectedItems}
                     setSelectedItems={setSelectedItems}
                     setIsShow={setIsShow}
+                    categoryIds={stockableCategoryIds}
                 />}
 
                 {(isTrader || isInternal) &&
@@ -635,6 +675,7 @@ const CreateRequisition = () => {
                         setSelectedItems={setSelectedItems}
                         setIsShow={setIsShow}
                         vendorId={isInternal ? null : vendor_id}
+                        categoryIds={stockableCategoryIds}
                     />
                 }
 

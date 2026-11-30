@@ -23,6 +23,9 @@ const RegisterPartnerNode = ({
 
     const { data: districtData, isLoading: districtIsLoading } = fetchData.TQDistrictList(state?.id);
 
+    /** top-level categories only — /category/all-list returns parents (parent_id = null) by default */
+    const { data: categoryData, isLoading: categoryIsLoading } = fetchData.TQAllCategoryList({ noLimit: true });
+
     return (
         <div className="panel space-y-5">
 
@@ -187,6 +190,28 @@ const RegisterPartnerNode = ({
                         {...register("desc")}
                     />
                 </div>
+            </div>
+
+            {/* product categories this partner is allowed to stock — empty means no restriction */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Controller
+                    name="product_category_ids"
+                    control={control}
+                    defaultValue={[]}
+                    render={({ field: { value, onChange } }) => (
+                        <RHSelect
+                            value={value || []}
+                            onChange={onChange}
+
+                            label="Stockable Product Categories"
+                            placeholder="Leave empty to allow all categories"
+                            options={categoryData || []}
+                            isMulti={true}
+                            isClearable={true}
+                            isLoading={categoryIsLoading}
+                        />
+                    )}
+                />
             </div>
 
 

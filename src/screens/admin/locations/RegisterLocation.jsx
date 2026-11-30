@@ -61,6 +61,9 @@ const RegisterLocation = () => {
         setValue("state", data?.address?.state);
         setValue("district", data?.address?.district);
 
+        /** restrictions are returned on the node itself; empty means unrestricted */
+        setValue("product_category_ids", (data?.businessNode?.stockableCategories || []).map(cat => cat.id));
+
     }, [id, locationData, locationIsLoading]);
 
 
@@ -74,7 +77,7 @@ const RegisterLocation = () => {
                 : await registerWarehouse({ path: "/admin/register-node", formData });
 
             if (res.success) {
-                reset({ node: null });
+                reset({ node: null, product_category_ids: [] });
 
                 if (stateNode) navigate(-1);
                 else navigate("/admin/location");
