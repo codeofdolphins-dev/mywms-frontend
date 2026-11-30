@@ -13,18 +13,23 @@ const RequisitionItemFormRaw = ({
     selectedItems,
     setSelectedItems = () => { },
     /** category ids the receiving location may stock; empty = unrestricted */
-    categoryIds = []
+    categoryIds = [],
+    /** an already-added row to edit in place; null adds a new one */
+    editItem = null
 }) => {
-    const hiddenIds = selectedItems?.map(i => i.id) ?? [];
+    const isEdit = Boolean(editItem);
+
+    /** the row being edited is not a duplicate of itself, so leave its product selectable */
+    const hiddenIds = selectedItems?.filter(i => i.id !== editItem?.id).map(i => i.id) ?? [];
 
     const { handleSubmit, control, register, watch, setValue, reset, formState: { errors }, } = useForm({
         defaultValues: {
-            barcode: "",
+            barcode: editItem?.barcode ?? "",
             name: "",
-            sku: "",
-            uom: "",
-            priceLimit: "",
-            reqQty: ""
+            sku: editItem?.sku ?? "",
+            uom: editItem?.uom ?? "",
+            priceLimit: editItem?.priceLimit ?? "",
+            reqQty: editItem?.reqQty ?? ""
         }
     });
 
@@ -42,6 +47,28 @@ const RequisitionItemFormRaw = ({
 
     const name = watch("name");
     const barcode = watch("barcode");
+
+    /** a saved row keeps only the product's name, so re-attach the whole option once the list is in */
+    const editProduct = useMemo(
+        () => (editItem && data?.data ? data.data.find(p => p.id === editItem.id) ?? null : null),
+        [editItem, data?.data]
+    );
+
+    useEffect(() => {
+        if (editProduct) setValue("name", editProduct);
+    }, [editProduct, setValue]);
+
+    /** Reset restores the row being edited rather than blanking the form */
+    function resetForm() {
+        reset({
+            barcode: editItem?.barcode ?? "",
+            name: editProduct,
+            sku: editItem?.sku ?? "",
+            uom: editItem?.uom ?? "",
+            priceLimit: editItem?.priceLimit ?? "",
+            reqQty: editItem?.reqQty ?? ""
+        });
+    }
 
     // When dropdown product is selected, update barcode, sku, uom
     useEffect(() => {
@@ -66,15 +93,12 @@ const RequisitionItemFormRaw = ({
 
 
     function submitForm(data) {
-        // console.log(data); return
-        setSelectedItems(prev => [
-            ...prev,
-            {
-                ...data,
-                id: name?.id,
-                name: name?.name
-            }
-        ]);
+        const item = { ...data, id: name?.id, name: name?.name };
+
+        setSelectedItems(prev => isEdit
+            ? prev.map(it => (it.id === editItem.id ? item : it))
+            : [...prev, item]
+        );
 
         reset();
         setIsShow(false);
@@ -194,14 +218,14 @@ const RequisitionItemFormRaw = ({
                     <div className="flex items-center justify-end gap-10 !mt-8">
                         <button
                             className='btn btn-outline-dark'
-                            onClick={() => reset()}
+                            onClick={resetForm}
                             type='button'
                         >Reset</button>
                         <Button
                             type="submit"
                             className="btn btn-primary"
                         >
-                            Add Item
+                            {isEdit ? "Update Item" : "Add Item"}
                         </Button>
                     </div>
                 </div>

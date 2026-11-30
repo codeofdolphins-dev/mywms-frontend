@@ -1,24 +1,35 @@
 /**
- * Build the product-list query param for a node's stockable product categories.
+ * Build the product-list query param for one or more product categories.
  *
- * A business node with no categories is unrestricted, so an empty list produces no
- * param and the product list comes back unfiltered. The backend enforces the same
- * rule on submit — this only keeps the picker short.
+ * An empty list produces no param, so the product list comes back unfiltered.
+ * The backend enforces a node's own restrictions on submit — this only keeps the
+ * picker short.
  *
- * @param {Array<number>} categoryIds ids from a node's `stockableCategories`
- * @returns {Object} `{ category_id: "1,2" }`, or `{}` when unrestricted
+ * @param {Array<number>} categoryIds category ids to narrow the list to
+ * @returns {Object} `{ category_id: "1,2" }`, or `{}` when nothing is selected
  */
 export const categoryQueryParam = (categoryIds) => (
     categoryIds?.length > 0 ? { category_id: categoryIds.join(",") } : {}
 );
 
 /**
- * Human readable list of a node's stockable categories, for read-only display.
+ * Keep only the business nodes that can stock `categoryId`.
  *
- * @param {Array<{id: number, name: string}>} categories a node's `stockableCategories`
- * @param {string} emptyLabel shown when the node is unrestricted
- * @returns {string}
+ * A node with no `stockableCategories` is unrestricted, so it is always kept.
+ * With no category selected the list is returned untouched.
+ *
+ * @param {Array<Object>} nodes rows from a node-list endpoint
+ * @param {number|string} categoryId the selected category, or a falsy value for "any"
+ * @param {Function} pick reads the `stockableCategories` array out of one row —
+ *        the shape differs per endpoint (`node.stockableCategories` vs
+ *        `node.businessNode.stockableCategories`)
+ * @returns {Array<Object>}
  */
-export const categoryNameList = (categories, emptyLabel = "All categories") => (
-    categories?.length > 0 ? categories.map(cat => cat.name).join(", ") : emptyLabel
-);
+export const filterNodesByCategory = (nodes, categoryId, pick = (node) => node?.stockableCategories) => {
+    if (!categoryId || !Array.isArray(nodes)) return nodes;
+
+    return nodes.filter(node => {
+        const categories = pick(node) ?? [];
+        return categories.length === 0 || categories.some(cat => cat.id === Number(categoryId));
+    });
+};

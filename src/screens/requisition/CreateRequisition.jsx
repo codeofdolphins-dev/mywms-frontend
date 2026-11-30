@@ -29,7 +29,7 @@ import RHRadioGroup from '../../components/inputs/RHF/RHRadioGroup';
 import { Helmet } from 'react-helmet-async';
 import business from '../../Backend/business.fetch';
 import { currencyFormatter } from '../../utils/currencyFormatter';
-import { categoryNameList } from '../../utils/categoryQuery';
+import { filterNodesByCategory } from '../../utils/categoryQuery';
 
 
 const PRIORITY = [
@@ -68,7 +68,7 @@ const CreateRequisition = () => {
 
     const req_type = watch("req_type");
     const vendor_id = watch("vendor_id");
-    const buyer_node = watch("buyer_node");
+    const category_id = watch("category_id");
 
     const isTrader = req_type === "trade";
     const isOpen = req_type === "openForum";
@@ -111,28 +111,40 @@ const CreateRequisition = () => {
 
 
     /**
-     * The product categories the receiving location is allowed to stock.
+     * Product category — the field the rest of the form hangs off.
      *
-     * A trading requisition lets the buyer pick the receiving location, so the categories
-     * come from whichever node `buyer_node` names (the backend reads the same field).
-     * Internal and open-forum requisitions always land on the user's own active node.
+     * The user picks one category straight after the requisition type, and it narrows
+     * every list below: the locations on offer (a node that cannot stock the category is
+     * dropped) and the products in the item form.
      *
-     * An empty list means the location is unrestricted.
+     * Which categories are offered depends on where the stock lands:
+     *   - internal / open forum → it comes to the user's own active node, so only the
+     *                             categories that node may stock are offered
+     *   - trading               → the buyer location is picked *after* the category, so
+     *                             every category is offered and the location list gets
+     *                             filtered instead
+     *
+     * A node with no restrictions may stock anything, so it falls back to the full list.
      */
-    const receivingNode = isTrader
-        ? locationData?.data?.find(item => item?.business_node_id === buyer_node)
-        : null;
+    const { data: categoryData, isLoading: categoryIsLoading } = fetchData.TQAllCategoryList({ noLimit: true });
 
-    const stockableCategories = (isTrader
-        ? receivingNode?.businessNode?.stockableCategories
-        : node?.stockableCategories) ?? [];
+    const activeNodeCategories = node?.stockableCategories ?? [];
 
-    const stockableCategoryIds = stockableCategories.map(cat => cat.id);
+    const categoryOptions = (isTrader || activeNodeCategories.length === 0)
+        ? (categoryData ?? [])
+        : activeNodeCategories;
 
-    /** a trading requisition has no receiving location until one is chosen */
-    const categoryLabel = (isTrader && !buyer_node)
-        ? "Select a buyer location first"
-        : categoryNameList(stockableCategories, "All categories (no restriction)");
+    /** a category can only be asked for once the tenant has defined some */
+    const categoryRequired = categoryOptions.length > 0;
+
+    /**
+     * Categories the product picker is limited to. The chosen category wins; with none
+     * chosen the active node's own restrictions still apply, and an empty list means
+     * "no restriction". The backend re-checks the receiving node either way.
+     */
+    const selectedCategoryIds = category_id
+        ? [Number(category_id)]
+        : (isTrader ? [] : activeNodeCategories.map(cat => cat.id));
 
 
     const reqTypeOptions = REQ_TYPE.map(opt => ({
@@ -148,6 +160,32 @@ const CreateRequisition = () => {
     const [isShow, setIsShow] = useState(false);
     const [isReqForm, setIsReqForm] = useState(false);
     const [selectedItems, setSelectedItems] = useState([]);
+
+    /** the already-added row the item modal is editing; null means it is adding a new one */
+    const [editItem, setEditItem] = useState(null);
+
+    function openAddItem() {
+        setEditItem(null);
+        setIsShow(true);
+    }
+
+    function handleEdit(item) {
+        setEditItem(item);
+        setIsShow(true);
+    }
+
+    /** AddModal closes with either a boolean or an updater, so take both and drop the edit target */
+    function toggleItemModal(value) {
+        const next = typeof value === "function" ? value(isShow) : value;
+        setIsShow(Boolean(next));
+        if (!next) setEditItem(null);
+    }
+
+    /** items are picked per category, so the category has to come first */
+    const addItemDisabled = !req_type
+        || (categoryRequired && !category_id)
+        || (isTrader && !vendor_id)
+        || (isOpen && selectedItems?.length >= 1);
 
     /** Calculate total amount of items */
     useEffect(() => {
@@ -168,6 +206,36 @@ const CreateRequisition = () => {
             setValue("buyer_node", node?.nodeDetails?.name);
         }
     }, [isInternal, node?.nodeDetails?.name, setValue]);
+
+    /** the offered categories differ per requisition type */
+    useEffect(() => {
+        setValue("category_id", null);
+    }, [req_type, setValue]);
+
+    /** everything below the category was picked for the previous one, so start that
+     *  part of the form over rather than submitting a mismatched set */
+    const categoryMounted = useRef(false);
+    useEffect(() => {
+        if (!categoryMounted.current) {
+            categoryMounted.current = true;
+            return;
+        }
+        setSelectedItems([]);
+        if (isTrader) setValue("buyer_node", null);
+        if (isInternal) setValue("vendor_id", null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [category_id]);
+
+    const [currentDate, setCurrentDate] = useState(null);
+    useEffect(() => {
+        const today = new Date();
+
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, '0');
+        const day = String(today.getDate()).padStart(2, '0');
+
+        setCurrentDate(`${year}-${month}-${day}`);
+    }, []);
 
 
     /** handle submit */
@@ -237,10 +305,10 @@ const CreateRequisition = () => {
                 <button
                     title='Add Item'
                     className={`w-8 h-8 rounded-full bg-primary flex justify-center items-center
-                        ${!req_type || (isTrader && !vendor_id) || (isOpen && selectedItems?.length >= 1) ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}
+                        ${addItemDisabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}
                         `}
-                    onClick={() => setIsShow(true)}
-                    disabled={!req_type || (isTrader && !vendor_id) || (isOpen && selectedItems?.length >= 1)}
+                    onClick={openAddItem}
+                    disabled={addItemDisabled}
                 >
                     <FiPlus size={22} color='white' />
                 </button>
@@ -284,6 +352,36 @@ const CreateRequisition = () => {
 
                                 {req_type && <>
 
+                                    {/* product category — narrows the locations and products below */}
+                                    <div>
+                                        <Controller
+                                            name="category_id"
+                                            control={control}
+                                            rules={{ required: categoryRequired ? "This field is required!!!" : false }}
+                                            render={({ field: { value, onChange, ref }, fieldState: { error } }) => (
+                                                <RHSelect
+                                                    ref={(el) => {
+                                                        ref({
+                                                            focus: () => el?.focus(),
+                                                        });
+                                                    }}
+                                                    value={value}
+                                                    onChange={onChange}
+
+                                                    label="Category"
+                                                    labelPosition='inline'
+                                                    options={categoryOptions}
+                                                    placeholder={categoryRequired ? "Select category..." : "No category defined"}
+                                                    error={error?.message}
+                                                    required={categoryRequired}
+                                                    isClearable={true}
+                                                    isLoading={categoryIsLoading}
+                                                    disabled={!categoryRequired}
+                                                />
+                                            )}
+                                        />
+                                    </div>
+
                                     {/* supplier & locations */}
                                     {(isTrader || isInternal) &&
                                         <>
@@ -295,8 +393,9 @@ const CreateRequisition = () => {
                                                     required: "This field is required!!!"
                                                 }}
                                                 render={({ field: { value, onChange, ref }, fieldState: { error } }) => {
+                                                    /** a source node that cannot stock the chosen category has nothing to send */
                                                     const supplierOptions = isInternal
-                                                        ? allownodeList?.data?.map(node => ({
+                                                        ? filterNodesByCategory(allownodeList?.data, category_id)?.map(node => ({
                                                             id: node?.business_node_id ?? node?.id,
                                                             name: node?.location ? `${node?.name} - ${node?.location}` : node?.name
                                                         }))
@@ -414,7 +513,12 @@ const CreateRequisition = () => {
                                                         required: "This field is required!!!"
                                                     }}
                                                     render={({ field: { value, onChange, ref }, fieldState: { error } }) => {
-                                                        const buyyerOptions = locationData?.data?.map(node => ({
+                                                        /** only locations allowed to stock the chosen category can receive it */
+                                                        const buyyerOptions = filterNodesByCategory(
+                                                            locationData?.data,
+                                                            category_id,
+                                                            (item) => item?.businessNode?.stockableCategories
+                                                        )?.map(node => ({
                                                             id: node?.business_node_id,
                                                             name: `${node?.name} - ${node?.location}`
                                                         }));
@@ -442,33 +546,13 @@ const CreateRequisition = () => {
                                         </div>
                                     }
 
-                                    {/* product categories the receiving location may stock */}
-                                    <div>
-                                        <Input
-                                            label="Category"
-                                            labelPosition="inline"
-                                            disabled={true}
-                                            readOnly
-                                            value={categoryLabel}
-                                        />
-                                    </div>
-
-                                    {/* title */}
-                                    <div>
-                                        <Input
-                                            label="Title"
-                                            labelPosition="inline"
-                                            placeholder="Enter title"
-                                            {...register("title")}
-                                        />
-                                    </div>
-
                                     {/* required date / deadline */}
                                     <div>
                                         <Input
                                             type="date"
                                             label={isTrader ? "Required Date" : "Deadline"}
                                             labelPosition="inline"
+                                            min={currentDate}
                                             {...register("required_by_date")}
                                         />
                                     </div>
@@ -596,12 +680,12 @@ const CreateRequisition = () => {
                                                     priceLimit: item?.priceLimit,
                                                     reqQty: item?.reqQty,
                                                     action: (
-                                                        <div className='flex items-center justify-center'>
-                                                            {/* <CustomeButton
-                                                                onClick={() => handleEdit(item.id)}
+                                                        <div className='flex items-center justify-center gap-3'>
+                                                            <CustomeButton
+                                                                onClick={() => handleEdit(item)}
                                                             >
                                                                 <IconPencil className="text-success hover:scale-110 cursor-pointer" />
-                                                            </CustomeButton> */}
+                                                            </CustomeButton>
 
                                                             <CustomeButton
                                                                 onClick={() => handleDelete(item.id)}
@@ -630,12 +714,12 @@ const CreateRequisition = () => {
                                                     mrp: currencyFormatter(item?.mrp),
                                                     total: currencyFormatter(item?.mrp * item?.reqQty),
                                                     action: (
-                                                        <div className='flex items-center justify-center'>
-                                                            {/* <CustomeButton
-                                                                onClick={() => handleEdit(item.id)}
+                                                        <div className='flex items-center justify-center gap-3'>
+                                                            <CustomeButton
+                                                                onClick={() => handleEdit(item)}
                                                             >
                                                                 <IconPencil className="text-success hover:scale-110 cursor-pointer" />
-                                                            </CustomeButton> */}
+                                                            </CustomeButton>
 
                                                             <CustomeButton
                                                                 onClick={() => handleDelete(item.id)}
@@ -658,24 +742,26 @@ const CreateRequisition = () => {
 
             <AddModal
                 isShow={isShow}
-                setIsShow={setIsShow}
-                title={"Add Item"}
+                setIsShow={toggleItemModal}
+                title={editItem ? "Edit Item" : "Add Item"}
                 maxWidth='50'
             >
                 {isOpen && <RequisitionItemFormRaw
                     selectedItems={selectedItems}
                     setSelectedItems={setSelectedItems}
-                    setIsShow={setIsShow}
-                    categoryIds={stockableCategoryIds}
+                    setIsShow={toggleItemModal}
+                    categoryIds={selectedCategoryIds}
+                    editItem={editItem}
                 />}
 
                 {(isTrader || isInternal) &&
                     <RequisitionItemForm
                         selectedItems={selectedItems}
                         setSelectedItems={setSelectedItems}
-                        setIsShow={setIsShow}
+                        setIsShow={toggleItemModal}
                         vendorId={isInternal ? null : vendor_id}
-                        categoryIds={stockableCategoryIds}
+                        categoryIds={selectedCategoryIds}
+                        editItem={editItem}
                     />
                 }
 

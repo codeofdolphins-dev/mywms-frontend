@@ -221,7 +221,6 @@ const ReceiveRequision = () => {
                                 columns={REQUISITION_RECEIVE_COLUMN}
                                 row={{
                                     id: item?.requisition_no,
-                                    title: item?.title,
                                     sender: item?.buyer?.nodeDetails?.name,
                                     location: item?.buyer?.nodeDetails?.location,
                                     priority: (
@@ -334,9 +333,6 @@ const ReceiveRequision = () => {
                                             {item?.requisition_no}
                                         </Link>
                                     ),
-                                    title: (
-                                        <span className='whitespace-nowrap'>{item?.title || "-"}</span>
-                                    ),
                                     sender: (
                                         <span className='whitespace-nowrap'>
                                             {item?.buyerDetails?.name}
@@ -394,10 +390,10 @@ const ReceiveRequision = () => {
                     {/* header section */}
                     <div className="">
 
-                        {/* header title and priority */}
+                        {/* header requisition no and priority */}
                         <div className='flex items-center'>
                             <span>Received Requisition Details of</span>
-                            <span className="font-bold uppercase ml-1">{details?.title || "..."}</span>
+                            <span className="font-bold uppercase ml-1">{details?.requisition_no || "..."}</span>
                             <span
                                 className={`
                                         badge uppercase ml-1 rounded-full

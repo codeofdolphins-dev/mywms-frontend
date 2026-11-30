@@ -13,22 +13,27 @@ const RequisitionItemForm = ({
     setSelectedItems = () => { },
     vendorId,
     /** category ids the receiving location may stock; empty = unrestricted */
-    categoryIds = []
+    categoryIds = [],
+    /** an already-added row to edit in place; null adds a new one */
+    editItem = null
 }) => {
-    const hiddenIds = selectedItems?.map(i => i.id) ?? [];
+    const isEdit = Boolean(editItem);
+
+    /** the row being edited is not a duplicate of itself, so leave its product selectable */
+    const hiddenIds = selectedItems?.filter(i => i.id !== editItem?.id).map(i => i.id) ?? [];
 
     const { handleSubmit, control, register, watch, setValue, reset, formState: { errors }, setError, clearErrors } = useForm({
         defaultValues: {
-            productId: "",
-            barcode: "",
-            category: "",
-            subCategory: "",
-            brand: "",
-            productName: "",
-            packSize: "",
-            mrp: "",
-            packageType: "",
-            reqQty: "",
+            productId: editItem?.productId ?? "",
+            barcode: editItem?.barcode ?? "",
+            category: editItem?.category ?? "",
+            subCategory: editItem?.subCategory ?? "",
+            brand: editItem?.brand ?? "",
+            productName: editItem?.productName ?? "",
+            packSize: editItem?.packSize ?? "",
+            mrp: editItem?.mrp ?? "",
+            packageType: editItem?.packageType ?? "",
+            reqQty: editItem?.reqQty ?? "",
         }
     });
 
@@ -41,13 +46,12 @@ const RequisitionItemForm = ({
     });
 
     function submitForm(data) {
-        setSelectedItems(prev => [
-            ...prev,
-            {
-                ...data,
-                id: data.productId,
-            }
-        ]);
+        const item = { ...data, id: data.productId };
+
+        setSelectedItems(prev => isEdit
+            ? prev.map(it => (it.id === editItem.id ? item : it))
+            : [...prev, item]
+        );
 
         reset();
         setIsShow(false);
@@ -279,7 +283,7 @@ const RequisitionItemForm = ({
                             disabled={!watch("productId")}
                             loading={productsLoading}
                         >
-                            Add Item
+                            {isEdit ? "Update Item" : "Add Item"}
                         </Button>
                     </div>
                 </div>
