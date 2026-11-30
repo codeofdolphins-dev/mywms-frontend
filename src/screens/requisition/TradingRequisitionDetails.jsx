@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Controller, useForm } from 'react-hook-form';
 import { Button } from '@mantine/core';
-import { FiHash, FiFileText, FiCalendar, FiClock, FiMapPin, FiPackage, FiGitBranch } from 'react-icons/fi';
+import { FiHash, FiCalendar, FiClock, FiMapPin, FiPackage, FiGitBranch } from 'react-icons/fi';
 import { HiOutlineBuildingOffice2 } from 'react-icons/hi2';
 import { TbTruckDelivery } from 'react-icons/tb';
 import ComponentHeader from '../../components/ComponentHeader';
@@ -102,7 +102,7 @@ const PartyCard = ({ title, Icon, accent, details, tenant, email, connectionType
                 />
                 <InfoRow label="Address" value={fullAddress} />
 
-                {/* acting node — buyer: who raised it | vendor: assigned node (only after assignment) */}
+                {/* acting node — buyer: who raised it | vendor: who fulfils it, with its store */}
                 {node && (
                     <div className="pt-3 mt-3 border-t border-dashed border-[#e0e6ed] dark:border-[#191e3a] space-y-2.5">
                         <p className="text-[11px] uppercase tracking-widest font-bold text-white-dark flex items-center gap-1.5">
@@ -224,10 +224,6 @@ const TradingRequisitionDetails = () => {
                                 {details?.priority}
                             </span>
                         </div>
-                        <p className="text-sm font-medium text-white-dark flex items-center gap-1.5 mt-2">
-                            <FiFileText size={14} />
-                            {details?.title || "Untitled Requisition"}
-                        </p>
                     </div>
 
                     <div className="flex items-center gap-5 text-sm">
@@ -286,7 +282,7 @@ const TradingRequisitionDetails = () => {
                     email={connection?.buyer?.tenantDetails?.email}
                     connectionType={connection?.connection_type}
                     isYou={details?.side === "buyer"}
-                    node={details?.side === "buyer" ? details?.buyerNode : null}
+                    node={details?.buyerNode}
                     nodeLabel="Requesting Node"
                 />
                 <PartyCard
@@ -298,8 +294,8 @@ const TradingRequisitionDetails = () => {
                     email={connection?.vendor?.tenantDetails?.email}
                     connectionType={connection?.connection_type}
                     isYou={details?.side === "vendor"}
-                    node={details?.side === "vendor" ? details?.vendorNode : null}
-                    nodeLabel="Assigned Node"
+                    node={details?.vendorNode}
+                    nodeLabel="Fulfilment Node"
                 />
             </div>
 
