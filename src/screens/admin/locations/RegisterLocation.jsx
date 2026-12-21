@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
+import RHSelect from '../../../components/inputs/RHF/Select.RHF';
 import RegisterWarehouseNode from '../../../components/admin/register/RegisterWarehouseNode';
 import RegisterPartnerNode from '../../../components/admin/register/RegisterPartnerNode';
 import masterData from '../../../Backend/master.backend';
@@ -24,6 +25,9 @@ const RegisterLocation = () => {
     const { mutateAsync: updateLocation, isPending: locationIsPending } = masterData.TQUpdateMaster(["tenantRegisteredNodeList", "registeredNodeCount"]);
 
     const { data: locationData, isLoading: locationIsLoading } = business.TQTenantRegisteredNodeList({ id }, Boolean(id));
+
+    /** node types the location can be switched to (update mode only) */
+    const { data: nodeTypeData, isLoading: nodeTypesLoading } = business.TQTenantBusinessNodeList();
 
 
     const { register, control, handleSubmit, formState: { errors }, watch, reset, setValue } = useForm({
@@ -100,6 +104,32 @@ const RegisterLocation = () => {
             />
 
             <form onSubmit={handleSubmit(submitForm)} className='mt-3 space-y-3'>
+                {/* change the location's business node type, e.g. Manufacturing -> Warehouse */}
+                {id && node && (
+                    <div className="panel">
+                        <div className="sm:w-1/2 lg:w-1/4">
+                            <Controller
+                                name="node"
+                                control={control}
+                                rules={{ required: "This field is required!!!" }}
+                                render={({ field: { value, onChange }, fieldState: { error } }) => (
+                                    <RHSelect
+                                        value={value}
+                                        onChange={onChange}
+
+                                        label="Location Type"
+                                        options={nodeTypeData?.data || []}
+                                        isLoading={nodeTypesLoading}
+                                        required={true}
+                                        error={error?.message}
+                                        objectReturn={true}
+                                    />
+                                )}
+                            />
+                        </div>
+                    </div>
+                )}
+
                 {node
                     ? ["manufacturing", "warehouse"].includes(node?.category)
                         ?

@@ -62,6 +62,8 @@ const AddProduct = () => {
             has_expiry: false,
             shelf_life: "",
             mrp: "",
+            up: "",
+            aed: "",
         }
     });
 
@@ -78,6 +80,8 @@ const AddProduct = () => {
                 hsn_id: data?.hsn?.id || "",
                 unit_type_id: data?.unitRef?.id || "",
                 package_type_id: data?.packageType?.id || "",
+                up: data?.up ?? "",
+                aed: data?.aed ?? "",
             })
         } else {
             reset();
@@ -527,6 +531,32 @@ const AddProduct = () => {
                                             className="text-sm"
                                             rows={1}
                                             {...register("description")}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* 5th row */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    {/* up */}
+                                    <div>
+                                        <Input
+                                            label={"UP"}
+                                            placeholder={"Enter UP (e.g. 25° UP)"}
+                                            {...register("up")}
+                                        />
+                                    </div>
+
+                                    {/* aed */}
+                                    <div>
+                                        <Input
+                                            type={"number"}
+                                            step={"0.01"}
+                                            min={"0"}
+                                            label={"AED"}
+                                            placeholder={"Enter AED"}
+                                            {...register("aed")}
                                         />
                                     </div>
                                 </div>
